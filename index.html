@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Fire/EMS Incident Command Board — v2.3.4</title>
+<style>
+  :root{
+    --bg:#0f1720; --card:#0d1320; --muted:#9aa4b2; --accent:#ef4444;
+    --glass: rgba(255,255,255,0.03); --radius:8px; --asphalt:#33393f; --yellow:#f5c542;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#071021 0%, #0b1a26 100%);color:#e6eef6;-webkit-font-smoothing:antialiased}
+  .topbar{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(255,255,255,0.03)}
+  .brand{font-size:18px;font-weight:700;color:var(--accent)}
+  .tabs{display:flex;gap:8px;margin-left:12px}
+  .tab{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:var(--muted);cursor:pointer}
+  .tab.active{background:linear-gradient(90deg,var(--accent),#ff6b6b);color:white}
+  .container{max-width:1200px;margin:16px auto;padding:16px;display:grid;grid-template-columns:1fr 360px;gap:18px}
+  button, .small{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:8px;color:var(--muted);cursor:pointer}
+  .primary{background:linear-gradient(90deg,var(--accent),#ff6b6b);color:white;border:none}
+  .board{display:flex;flex-direction:column;gap:12px}
+  .category-list{display:flex;gap:10px;overflow:auto;padding:8px 0}
+  .category{min-width:260px;background:var(--card);padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);display:flex;flex-direction:column;gap:8px}
+  .category h3{margin:0 0 8px 0;display:flex;justify-content:space-between;align-items:center;font-size:15px}
+  .tasks-wrap{min-height:48px;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:6px}
+  .task{background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.02);display:flex;gap:8px;align-items:flex-start;font-size:13px}
+  .task.small-text{font-size:12px}
+  .team{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.02);cursor:grab}
+  .sidebar{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.03)}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  input, select, textarea{width:100%;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+  textarea{min-height:80px;resize:vertical}
+  .btn-icon{background:transparent;border:none;color:var(--muted);cursor:pointer;padding:6px;border-radius:6px}
+  .muted{color:var(--muted)}
+  .mci-row{display:flex;gap:12px;overflow:auto;padding:8px}
+  .mci-card{min-width:220px;padding:12px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.03)}
+  .map-panel{max-width:1200px;margin:16px auto;padding:12px}
+  .map-area{background:#0b1220;padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.03)}
+  .map-controls{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .map-units-panel{max-height:420px;overflow:auto;padding:6px;background:transparent}
+  .map-unit-card{padding:8px;border-radius:6px;border:1px solid #e5e7eb;margin-bottom:8px;background:#fff;color:#111;cursor:grab;display:flex;justify-content:space-between;align-items:center}
+  .draw-tools{display:flex;gap:6px;align-items:center}
+  .color-swatch{width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,0.2);cursor:pointer}
+  .active-tool{outline:2px solid rgba(255,255,255,0.12);box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+  svg {user-select:none}
+  .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:60}
+  .modal{background:linear-gradient(180deg,#0b1220,#071022);padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.04);min-width:380px;color:#e6eef6;max-width:90%}
+  footer{grid-column:1/-1;margin-top:6px;text-align:center;color:var(--muted);font-size:13px}
+  .version-badge{position:fixed;right:12px;bottom:12px;color:var(--muted);font-size:12px}
+  @media (max-width:960px){.container{grid-template-columns:1fr}.mci-row{flex-direction:row;gap:8px}}
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="brand">Fire/EMS Incident Command Board</div>
+  <div class="tabs" role="tablist" aria-label="tabs">
+    <button id="tabIncident" class="tab active" role="tab" aria-selected="true">Incident</button>
+    <button id="tabMCI" class="tab" role="tab">MCI</button>
+    <button id="tabMap" class="tab" role="tab">Map</button>
+  </div>
+
+  <div style="margin-left:auto;display:flex;gap:12px;align-items:center">
+    <div id="mskTime" style="font-size:14px;color:var(--muted)"></div>
+    <div style="font-size:13px;color:var(--muted)">v2.3.4</div>
+    <button id="resetBoard" class="small primary">Reset Board</button>
+  </div>
+</div>
+
+<div class="container" id="app">
+  <!-- Incident -->
+  <main class="board" id="incidentMain">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;gap:8px;align-items:center">
+        <label style="margin:0"><strong>Инцидент:</strong></label>
+        <input type="text" id="incidentName" value="Пожар — Центр" style="width:260px"/>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button id="addCategoryBtn" class="small">Добавить категорию</button>
+      </div>
+    </div>
+
+    <section id="incidentPanel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:700">Информация об Инциденте</div>
+          <div class="muted" style="font-size:13px">Синхронизация через Firebase</div>
+        </div>
+        <button id="btnAddUnit" class="small">+ Отряд</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+        <div>
+          <label>Командира Инцидента</label>
+          <input id="incidentCommander" type="text" placeholder="Ранг и ИФ Командира" />
+        </div>
+        <div>
+          <label>Адрес</label>
+          <input id="incidentAddress" type="text" placeholder="Номер здания, Улица, Блок, Город" />
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <label>Примечания / Записки</label>
+        <textarea id="incidentNotes" placeholder="Краткие заметки..."></textarea>
+      </div>
+
+      <div style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Категории / Задачи</div>
+          <div class="muted" style="font-size:13px">Перетаскивайте задачи между категориями; можно бросать в пустые категории</div>
+        </div>
+        <div id="categories" class="category-list" style="margin-top:10px"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-weight:700">Отряды / Ресурсы</div>
+      <div class="muted" style="font-size:13px">Типы: Engine, Ladder, Rescue, ...</div>
+    </div>
+
+    <div id="unitsList" style="margin-top:10px"></div>
+
+    <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0"/>
+
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Таймеры</div>
+        <div class="muted" style="font-size:13px">Один тип: считает вперёд</div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="small" id="addElapsed">+ Таймер</button>
+      </div>
+      <div id="timers" style="margin-top:10px;display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </aside>
+</div>
+
+<!-- MCI panel (horizontal) -->
+<div id="mciPanelWrapper" style="max-width:1200px;margin:16px auto;display:none">
+  <div style="padding:12px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="font-weight:700">Информация об Инциденте</div>
+      <div style="font-size:13px;color:var(--muted)">Mass Casualty Incident — Триаж</div>
+    </div>
+    <div class="mci-row" id="mciRow" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- Map panel -->
+<div id="mapPanel" class="map-panel" style="display:none">
+  <div class="map-area">
+    <div class="map-controls" style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;gap:10px;align-items:center">
+        <label style="font-weight:700;color:#e6eef6">Шаблон карты</label>
+        <select id="mapTemplate">
+          <option value="blank">Пустой</option>
+          <option value="house">Дом</option>
+          <option value="commercial">Коммерческое</option>
+          <option value="highway">Highway (4-полосный)</option>
+          <option value="single">Однополосная (гориз.)</option>
+          <option value="intersection">Перекрёсток 4-полосный</option>
+        </select>
+        <button id="resetMap" class="small">Reset Map</button>
+        <button id="clearDrawings" class="small">Очистить нарисованное</button>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="draw-tools" id="drawTools">
+          <button class="small" id="toolPan">Pan</button>
+          <button class="small" id="toolBrush">Brush</button>
+          <button class="small" id="toolLine">Line</button>
+          <button class="small" id="toolEraser">Eraser</button>
+          <label style="margin-left:8px">Толщина</label>
+          <input id="brushSize" type="range" min="1" max="30" value="4" style="width:110px"/>
+          <div style="display:flex;gap:6px;margin-left:8px">
+            <div class="color-swatch" data-color="#000000" title="Чёрный" style="background:#000"></div>
+            <div class="color-swatch" data-color="#ff3b30" title="Красный" style="background:#ff3b30"></div>
+            <div class="color-swatch" data-color="#1e90ff" title="Синий" style="background:#1e90ff"></div>
+            <div class="color-swatch" data-color="#22c55e" title="Зелёный" style="background:#22c55e"></div>
+            <div class="color-swatch" data-color="#f59e0b" title="Оранжевый" style="background:#f59e0b"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <div style="flex:1">
+        <svg id="mapSvg" class="map-svg" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid meet" style="background:transparent"></svg>
+      </div>
+      <aside style="width:320px">
+        <div style="font-weight:700;margin-bottom:8px" class="small-muted">Юниты (перетащите на карту)</div>
+        <div id="mapUnitsPanel" class="map-units-panel"></div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button id="clearMapUnits" class="small">Очистить юниты</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modal" class="modal-backdrop" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-weight:700" id="modalTitle">Добавить отряд</div>
+      <div>
+        <button id="modalClose" class="small">Закрыть</button>
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <label>Имя отряда</label>
+      <input id="unitName" type="text" />
+      <label>Тип</label>
+      <select id="unitType">
+        <option>Engine</option><option>Ladder</option><option>Rescue</option><option>Tanker</option>
+        <option>BLS Ambulance</option><option>ALS Ambulance</option><option>Command</option><option>Special Ops</option>
+        <option>Foam Tender</option><option>Utility</option><option>Other</option>
+      </select>
+      <label>Статус</label>
+      <select id="unitStatus">
+        <option>В пути</option><option>На месте</option><option>Свободен</option><option>Задействован</option>
+      </select>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button id="saveUnit" class="primary">Сохранить</button>
+        <button id="delUnit" class="small">Удалить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="version-badge">v2.3.4 — Road Fix Update</div>
+
+<!-- Firebase + App script -->
+<script type="module">
+/* v2.3.4 - fixes:
+   - tasks can be dropped into empty categories
+   - map templates corrected: highway, single-lane, commercial road
+   - Firebase sync for units, categories/tasks, map (units/drawings/template), timers
+*/
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+import { getDatabase, ref, onValue, set, update, remove, get } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-database.js";
+
+/* Firebase config (use your config) */
+const firebaseConfig = {
+  apiKey: "AIzaSyAMIWffEgEb7BKRazMz7NHO2ZdA7lhH9_I",
+  authDomain: "fire-ems-board.firebaseapp.com",
+  databaseURL: "https://fire-ems-board-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "fire-ems-board",
+  storageBucket: "fire-ems-board.firebasestorage.app",
+  messagingSenderId: "1029876006147",
+  appId: "1:1029876006147:web:5bce788dcc26c064a43d36",
+  measurementId: "G-8HG19JJ7EB"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+/* Paths */
+const PATH_INC = 'incident_board';
+const PATH_MCI = 'mci_board';
+
+/* DOM refs */
+const tabIncident = document.getElementById('tabIncident');
+const tabMCI = document.getElementById('tabMCI');
+const tabMap = document.getElementById('tabMap');
+
+const incidentMain = document.getElementById('incidentMain');
+const mciPanelWrapper = document.getElementById('mciPanelWrapper');
+const mapPanel = document.getElementById('mapPanel');
+
+const categoriesEl = document.getElementById('categories');
+const incidentName = document.getElementById('incidentName');
+const incidentCommander = document.getElementById('incidentCommander');
+const incidentAddress = document.getElementById('incidentAddress');
+const incidentNotes = document.getElementById('incidentNotes');
+
+const unitsList = document.getElementById('unitsList');
+const btnAddUnit = document.getElementById('btnAddUnit');
+const modalBackdrop = document.getElementById('modal');
+const modal = modalBackdrop.querySelector('.modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalClose = document.getElementById('modalClose');
+const unitName = document.getElementById('unitName');
+const unitType = document.getElementById('unitType');
+const unitStatus = document.getElementById('unitStatus');
+const saveUnit = document.getElementById('saveUnit');
+const delUnit = document.getElementById('delUnit');
+
+const timersContainer = document.getElementById('timers');
+const addElapsed = document.getElementById('addElapsed');
+
+const mskTimeEl = document.getElementById('mskTime');
+const resetBoardBtn = document.getElementById('resetBoard');
+
+const mciRow = document.getElementById('mciRow');
+
+const mapSvg = document.getElementById('mapSvg');
+const mapTemplate = document.getElementById('mapTemplate');
+const mapUnitsPanel = document.getElementById('mapUnitsPanel');
+const clearMapUnits = document.getElementById('clearMapUnits');
+const resetMap = document.getElementById('resetMap');
+const clearDrawingsBtn = document.getElementById('clearDrawings');
+
+const toolPan = document.getElementById('toolPan');
+const toolBrush = document.getElementById('toolBrush');
+const toolLine = document.getElementById('toolLine');
+const toolEraser = document.getElementById('toolEraser');
+const brushSizeInput = document.getElementById('brushSize');
+const colorSwatches = document.querySelectorAll('.color-swatch');
+
+let currentTool = 'pan';
+let brushColor = '#000000';
+let brushSize = Number(brushSizeInput.value || 4);
+
+/* Default states */
+function genId(){ return 'id_'+Math.random().toString(36).slice(2,9) }
+const defaultIncident = {
+  name: 'Пожар — Центр',
+  address: '',
+  commander: '',
+  notes: '',
+  units: {},
+  categories: [],
+  timers: {},
+  map: { units: {}, drawings: [], template: 'blank', notes: '' }
+};
+const defaultMCI = {
+  counters: { minor:0, delayed:0, immediate:0, deceased:0 },
+  notesBox: { minor:'', delayed:'', immediate:'', deceased:'' }
+};
+
+let incState = JSON.parse(JSON.stringify(defaultIncident));
+let mciState = JSON.parse(JSON.stringify(defaultMCI));
+
+/* Tabs */
+function setTab(t){
+  tabIncident.classList.toggle('active', t==='incident');
+  tabMCI.classList.toggle('active', t==='mci');
+  tabMap.classList.toggle('active', t==='map');
+  incidentMain.style.display = t==='incident' ? 'block' : 'none';
+  mciPanelWrapper.style.display = t==='mci' ? 'block' : 'none';
+  mapPanel.style.display = t==='map' ? 'block' : 'none';
+  if(t==='map') drawTemplate(mapTemplate.value || (incState.map?.template||'blank'));
+}
+tabIncident.addEventListener('click', ()=> setTab('incident'));
+tabMCI.addEventListener('click', ()=> setTab('mci'));
+tabMap.addEventListener('click', ()=> setTab('map'));
+
+/* Firebase refs */
+const refInc = ref(db, PATH_INC);
+const refMci = ref(db, PATH_MCI);
+
+/* Listen realtime */
+onValue(refInc, snap => {
+  const v = snap.val();
+  incState = v ? v : JSON.parse(JSON.stringify(defaultIncident));
+  if(!Array.isArray(incState.categories)) incState.categories = [];
+  if(!incState.map) incState.map = JSON.parse(JSON.stringify(defaultIncident.map));
+  renderInc();
+  renderMapUnitsPanel();
+  drawTemplate(incState.map.template || mapTemplate.value || 'blank');
+});
+onValue(refMci, snap => {
+  const v = snap.val();
+  if(v){
+    mciState = v;
+  } else {
+    mciState = JSON.parse(JSON.stringify(defaultMCI));
+    set(ref(db, PATH_MCI), mciState).catch(()=>{});
+  }
+  renderMCI();
+});
+
+/* Render incident */
+function renderInc(){
+  incidentName.value = incState.name || '';
+  incidentCommander.value = incState.commander || '';
+  incidentAddress.value = incState.address || '';
+  incidentNotes.value = incState.notes || '';
+  renderUnits();
+  renderTimers(PATH_INC, incState.timers || {});
+  renderCategories();
+}
+
+/* Units list */
+function renderUnits(){
+  unitsList.innerHTML = '';
+  const units = incState.units || {};
+  const keys = Object.keys(units);
+  if(keys.length === 0){
+    unitsList.innerHTML = '<div class="muted">Отряды отсутствуют — нажмите + Отряд</div>';
+    return;
+  }
+  keys.forEach(id=>{
+    const u = units[id];
+    const el = document.createElement('div'); el.className='team'; el.draggable = true;
+    el.innerHTML = `<div><strong>${escapeHtml(u.name)}</strong><div style="font-size:12px;color:var(--muted)">${escapeHtml(u.type)} • ${escapeHtml(u.status||'')}</div></div>`;
+    const actions = document.createElement('div');
+    const ebtn = document.createElement('button'); ebtn.className='btn-icon'; ebtn.title='Редактировать'; ebtn.textContent='✎'; ebtn.onclick = ()=> openUnitModal(id);
+    const rbtn = document.createElement('button'); rbtn.className='btn-icon'; rbtn.title='Удалить'; rbtn.textContent='🗑'; rbtn.onclick = async ()=> { if(confirm('Удалить отряд?')) await remove(ref(db, PATH_INC + '/units/' + id)); };
+    actions.appendChild(ebtn); actions.appendChild(rbtn);
+    el.appendChild(actions);
+
+    el.addEventListener('dragstart', ev=>{
+      ev.dataTransfer.setData('text/plain', JSON.stringify({type:'unit', id}));
+      ev.dataTransfer.effectAllowed = 'copyMove';
+      el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', ()=> el.classList.remove('dragging'));
+
+    unitsList.appendChild(el);
+  });
+}
+
+/* Unit modal (centered) */
+let editingUnitId = null;
+btnAddUnit.addEventListener('click', ()=> openUnitModal());
+function openUnitModal(id){
+  editingUnitId = id || null;
+  if(editingUnitId && incState.units && incState.units[editingUnitId]){
+    const u = incState.units[editingUnitId];
+    unitName.value = u.name; unitType.value = u.type; unitStatus.value = u.status || 'В пути';
+    modalTitle.textContent = 'Редактировать отряд';
+    delUnit.style.display = 'inline-block';
+  } else {
+    unitName.value = ''; unitType.value = 'Engine'; unitStatus.value = 'В пути';
+    modalTitle.textContent = 'Добавить отряд';
+    delUnit.style.display = 'none';
+  }
+  // show centered
+  modalBackdrop.style.display = 'flex';
+  modalBackdrop.setAttribute('aria-hidden','false');
+}
+modalClose.addEventListener('click', ()=> { modalBackdrop.style.display = 'none'; modalBackdrop.setAttribute('aria-hidden','true'); });
+
+saveUnit.addEventListener('click', async ()=>{
+  const payload = { name: unitName.value || 'Unnamed', type: unitType.value || 'Other', status: unitStatus.value || '' };
+  try{
+    if(editingUnitId){
+      await update(ref(db, PATH_INC + '/units/' + editingUnitId), payload);
+    } else {
+      const id = genId();
+      await set(ref(db, PATH_INC + '/units/' + id), payload);
+    }
+    modalBackdrop.style.display = 'none';
+    modalBackdrop.setAttribute('aria-hidden','true');
+  }catch(e){ console.error(e); alert('Ошибка сохранения: '+e.message) }
+});
+
+delUnit.addEventListener('click', async ()=>{
+  if(!editingUnitId) return;
+  if(!confirm('Удалить отряд окончательно?')) return;
+  try{ await remove(ref(db, PATH_INC + '/units/' + editingUnitId)); modalBackdrop.style.display = 'none'; modalBackdrop.setAttribute('aria-hidden','true'); }catch(e){ console.error(e); alert('Ошибка удаления: '+e.message) }
+});
+
+/* Categories & tasks */
+document.getElementById('addCategoryBtn').addEventListener('click', async ()=>{
+  const title = prompt('Название категории (рус.)');
+  if(!title) return;
+  const cats = incState.categories || [];
+  cats.push({ id: genId(), title, tasks: [] });
+  await set(ref(db, PATH_INC + '/categories'), cats);
+});
+
+function renderCategories(){
+  categoriesEl.innerHTML = '';
+  const cats = incState.categories || [];
+  if(!cats || cats.length === 0){ categoriesEl.innerHTML = '<div class="muted">Категории отсутствуют — добавьте</div>'; return; }
+  cats.forEach(cat=>{
+    const c = document.createElement('div'); c.className='category'; c.dataset.id = cat.id;
+    const header = document.createElement('h3'); header.innerHTML = `<span>${escapeHtml(cat.title)}</span>`;
+    const ctrls = document.createElement('div');
+    const editBtn = document.createElement('button'); editBtn.className='btn-icon'; editBtn.title='Ред.'; editBtn.textContent='✎'; editBtn.onclick = ()=> editCategory(cat.id);
+    const delBtn = document.createElement('button'); delBtn.className='btn-icon'; delBtn.title='Удал.'; delBtn.textContent='🗑'; delBtn.onclick = ()=> deleteCategory(cat.id);
+    ctrls.appendChild(editBtn); ctrls.appendChild(delBtn);
+    header.appendChild(ctrls);
+    c.appendChild(header);
+
+    // tasks container (this element will accept drops even when empty)
+    const tasksWrap = document.createElement('div');
+    tasksWrap.className = 'tasks-wrap';
+    tasksWrap.dataset.cat = cat.id;
+
+    // Always allow drop on tasksWrap and category container
+    [tasksWrap, c].forEach(elDrop=>{
+      elDrop.addEventListener('dragover', ev=>{
+        ev.preventDefault();
+        try{
+          const dt = ev.dataTransfer.getData('text/plain');
+          if(!dt) return;
+          const parsed = JSON.parse(dt);
+          // accept task drags
+          if(parsed.type === 'task') ev.dataTransfer.dropEffect = 'move';
+          if(parsed.type === 'unit') ev.dataTransfer.dropEffect = 'copy';
+        }catch(e){}
+      });
+      elDrop.addEventListener('drop', async ev=>{
+        ev.preventDefault();
+        const dt = ev.dataTransfer.getData('text/plain'); if(!dt) return;
+        let parsed; try{ parsed = JSON.parse(dt);}catch(e){return;}
+        // dropping a task into this category (works when target empty)
+        if(parsed.type === 'task'){
+          const { taskId, fromCat } = parsed;
+          if(fromCat === cat.id) return;
+          await moveTask(taskId, fromCat, cat.id);
+        }
+      });
+    });
+
+    (cat.tasks||[]).forEach(t=>{
+      const tEl = document.createElement('div'); tEl.className='task small-text'; tEl.draggable = true; tEl.dataset.tid = t.id;
+      const left = document.createElement('div'); left.className='left';
+      const title = document.createElement('div'); title.textContent = t.title;
+      const meta = document.createElement('div'); meta.className='meta';
+      const assignedWrap = document.createElement('div'); assignedWrap.className='assigned-list';
+      (t.assigned || []).forEach(uid=>{
+        const unit = incState.units?.[uid];
+        const label = document.createElement('div'); label.className='assigned-item';
+        label.innerHTML = `${escapeHtml(unit?.name||'Unknown')} <button class="btn-icon" title="Удалить" style="margin-left:6px">✖</button>`;
+        label.querySelector('button').addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          await unassignUnitFromTask(cat.id, t.id, uid);
+        });
+        assignedWrap.appendChild(label);
+      });
+      meta.appendChild(assignedWrap);
+      left.appendChild(title); left.appendChild(meta);
+
+      const right = document.createElement('div'); right.style.display='flex'; right.style.flexDirection='column'; right.style.gap='6px';
+      const editTaskBtn = document.createElement('button'); editTaskBtn.className='btn-icon'; editTaskBtn.title='Ред.'; editTaskBtn.textContent='✎';
+      editTaskBtn.onclick = ()=> editTask(cat.id, t.id);
+      const delTaskBtn = document.createElement('button'); delTaskBtn.className='btn-icon'; delTaskBtn.title='Удал.'; delTaskBtn.textContent='🗑';
+      delTaskBtn.onclick = ()=> deleteTask(cat.id, t.id);
+      right.appendChild(editTaskBtn); right.appendChild(delTaskBtn);
+
+      tEl.appendChild(left); tEl.appendChild(right);
+
+      // dragstart for tasks
+      tEl.addEventListener('dragstart', ev=>{
+        ev.dataTransfer.setData('text/plain', JSON.stringify({type:'task', taskId: t.id, fromCat: cat.id}));
+        ev.dataTransfer.effectAllowed = 'move';
+        tEl.classList.add('dragging');
+      });
+      tEl.addEventListener('dragend', ()=> tEl.classList.remove('dragging'));
+
+      // accept unit drop onto task to assign
+      tEl.addEventListener('dragover', ev=>{ ev.preventDefault(); ev.dataTransfer.dropEffect='move'; tEl.style.boxShadow = '0 6px 18px rgba(0,0,0,0.45)'; });
+      tEl.addEventListener('dragleave', ()=>{ tEl.style.boxShadow = ''; });
+      tEl.addEventListener('drop', async ev=>{
+        ev.preventDefault(); tEl.style.boxShadow = '';
+        const data = ev.dataTransfer.getData('text/plain'); if(!data) return;
+        let parsed; try{ parsed = JSON.parse(data);}catch(e){return;}
+        if(parsed.type === 'unit') await assignUnitToTask(cat.id, t.id, parsed.id);
+      });
+
+      tasksWrap.appendChild(tEl);
+    });
+
+    const addTaskBtn = document.createElement('button'); addTaskBtn.className='small'; addTaskBtn.textContent='+ Задача';
+    addTaskBtn.addEventListener('click', ()=> addTask(cat.id));
+
+    c.appendChild(tasksWrap);
+    c.appendChild(addTaskBtn);
+
+    categoriesEl.appendChild(c);
+  });
+}
+
+/* addTask */
+async function addTask(catId){
+  const text = prompt('Название задачи');
+  if(!text) return;
+  const cats = incState.categories || [];
+  for(const c of cats){ if(c.id===catId){ c.tasks = c.tasks || []; c.tasks.push({ id: genId(), title: text, assigned: [] }); break; } }
+  await set(ref(db, PATH_INC + '/categories'), cats);
+}
+
+/* edit/delete */
+async function editCategory(catId){
+  const cats = incState.categories || [];
+  const cat = cats.find(c=>c.id===catId);
+  if(!cat) return;
+  const nv = prompt('Новое название', cat.title);
+  if(nv===null) return;
+  cat.title = nv;
+  await set(ref(db, PATH_INC + '/categories'), cats);
+}
+async function deleteCategory(catId){
+  if(!confirm('Удалить категорию и её задачи?')) return;
+  const cats = (incState.categories||[]).filter(c=>c.id!==catId);
+  await set(ref(db, PATH_INC + '/categories'), cats);
+}
+async function editTask(catId, taskId){
+  const cats = incState.categories || [];
+  for(const c of cats){
+    if(c.id === catId){
+      const t = c.tasks.find(x=>x.id===taskId);
+      if(!t) return;
+      const nv = prompt('Отредактируйте задачу', t.title);
+      if(nv===null) return;
+      t.title = nv;
+      await set(ref(db, PATH_INC + '/categories'), cats);
+      return;
+    }
+  }
+}
+async function deleteTask(catId, taskId){
+  if(!confirm('Удалить задачу окончательно?')) return;
+  const cats = incState.categories || [];
+  for(const c of cats){
+    if(c.id === catId){
+      c.tasks = (c.tasks||[]).filter(t=>t.id!==taskId);
+      break;
+    }
+  }
+  await set(ref(db, PATH_INC + '/categories'), cats);
+}
+
+/* Move task between categories (works with empty target) */
+async function moveTask(taskId, fromCatId, toCatId){
+  const cats = incState.categories || [];
+  const from = cats.find(c=>c.id===fromCatId);
+  const to = cats.find(c=>c.id===toCatId);
+  if(!from || !to) return;
+  const idx = from.tasks.findIndex(t=>t.id===taskId);
+  if(idx === -1) return;
+  const [task] = from.tasks.splice(idx,1);
+  to.tasks.unshift(task);
+  await set(ref(db, PATH_INC + '/categories'), cats);
+}
+
+/* Assign / Unassign */
+async function assignUnitToTask(catId, taskId, unitId){
+  const cats = incState.categories || [];
+  for(const c of cats){
+    if(c.id === catId){
+      const t = c.tasks.find(x=>x.id===taskId);
+      if(!t) return;
+      t.assigned = t.assigned || [];
+      if(!t.assigned.includes(unitId)) t.assigned.push(unitId);
+      break;
+    }
+  }
+  await set(ref(db, PATH_INC + '/categories'), cats);
+}
+async function unassignUnitFromTask(catId, taskId, unitId){
+  const cats = incState.categories || [];
+  for(const c of cats){
+    if(c.id === catId){
+      const t = c.tasks.find(x=>x.id===taskId);
+      if(!t) return;
+      t.assigned = (t.assigned||[]).filter(id=>id!==unitId);
+      break;
+    }
+  }
+  await set(ref(db, PATH_INC + '/categories'), cats);
+}
+
+/* Timers (simple elapsed) */
+function renderTimers(path, timers){
+  const timersContainer = document.getElementById('timers');
+  timersContainer.innerHTML = '';
+  if(!timers || Object.keys(timers).length === 0){
+    timersContainer.innerHTML = '<div class="muted">Таймеры отсутствуют — нажмите "Добавить Таймер"</div>';
+    return;
+  }
+  for(const id in timers){
+    const t = timers[id];
+    const el = document.createElement('div'); el.className='team'; el.style.display='flex'; el.style.justifyContent='space-between'; el.style.alignItems='center';
+    const left = document.createElement('div');
+    let elapsed = Number(t.elapsed || 0);
+    if(t.running && t.startedAt) elapsed = Date.now() - Number(t.startedAt);
+    left.innerHTML = `<div style="display:flex;flex-direction:column"><div style="font-size:18px;font-weight:700">${formatMs(elapsed)}</div><div class="timer-label">${escapeHtml(t.name || '(без названия)')}</div></div>`;
+    const right = document.createElement('div');
+    const s = document.createElement('button'); s.className='small'; s.textContent='▶'; s.onclick = ()=> toggleElapsedStart(path, id, true);
+    const p = document.createElement('button'); p.className='small'; p.textContent='⏸'; p.onclick = ()=> toggleElapsedStart(path, id, false);
+    const r = document.createElement('button'); r.className='small'; r.textContent='⟲'; r.onclick = ()=> resetElapsed(path, id);
+    const d = document.createElement('button'); d.className='small'; d.textContent='✖'; d.onclick = async ()=> { if(confirm('Удалить таймер?')) await remove(ref(db, `${path}/timers/${id}`)); };
+    right.appendChild(s); right.appendChild(p); right.appendChild(r); right.appendChild(d);
+    el.appendChild(left); el.appendChild(right);
+    timersContainer.appendChild(el);
+  }
+}
+
+addElapsed.addEventListener('click', async ()=>{
+  const name = prompt('Имя таймера (можно оставить пустым)');
+  const id = genId();
+  const timerObj = { id, name: name||'', type:'elapsed', running:false, startedAt:null, elapsed:0 };
+  await set(ref(db, PATH_INC + '/timers/' + id), timerObj);
+});
+
+async function toggleElapsedStart(path, id, start){
+  const tref = ref(db, `${path}/timers/${id}`);
+  const snap = await get(tref); const tn = snap.val();
+  if(!tn) return;
+  const now = Date.now();
+  if(start){
+    if(tn.running) return;
+    await update(tref, { running:true, startedAt: now - (tn.elapsed || 0) });
+  } else {
+    if(!tn.running) return;
+    const elapsed = now - (tn.startedAt || now);
+    await update(tref, { running:false, elapsed, startedAt:null });
+  }
+}
+
+async function resetElapsed(path, id){
+  await update(ref(db, `${path}/timers/${id}`), { running:false, elapsed:0, startedAt:null });
+}
+
+setInterval(()=>{ renderTimers(PATH_INC, incState.timers || {}); }, 1000);
+
+/* MCI rendering (horizontal) */
+function renderMCI(){
+  if(!mciState.counters) mciState.counters = { minor:0, delayed:0, immediate:0, deceased:0 };
+  if(!mciState.notesBox) mciState.notesBox = { minor:'', delayed:'', immediate:'', deceased:'' };
+  mciRow.innerHTML = '';
+  const items = [
+    {k:'minor', emoji:'🟢', title:'Лёгкие'},
+    {k:'delayed', emoji:'🟡', title:'Средние'},
+    {k:'immediate', emoji:'🔴', title:'Тяжелые'},
+    {k:'deceased', emoji:'⚫', title:'Умерли'}
+  ];
+  items.forEach(it=>{
+    const card = document.createElement('div'); card.className='mci-card';
+    card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div>${it.emoji} <strong>${it.title}</strong></div><div id="mci_count_${it.k}" style="font-weight:700">${mciState.counters?.[it.k]||0}</div></div>
+      <div style="margin-top:8px"><label>Заметки</label><textarea id="mci_note_${it.k}" placeholder="Заметки...">${mciState.notesBox?.[it.k]||''}</textarea></div>
+      <div style="margin-top:8px;display:flex;gap:6px"><button class="small mci-btn" data-kind="${it.k}" data-delta="1">+</button><button class="small mci-btn" data-kind="${it.k}" data-delta="-1">-</button></div>`;
+    mciRow.appendChild(card);
+  });
+
+  mciRow.querySelectorAll('.mci-btn').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      const k = b.dataset.kind; const delta = Number(b.dataset.delta);
+      const cur = mciState.counters?.[k] || 0; const next = Math.max(0, cur + delta);
+      await update(ref(db, PATH_MCI + '/counters'), { [k]: next });
+    });
+  });
+  ['minor','delayed','immediate','deceased'].forEach(k=>{
+    const ta = document.getElementById('mci_note_'+k);
+    if(ta){
+      ta.addEventListener('change', async ()=>{
+        const updateObj = {}; updateObj[k] = ta.value || '';
+        await update(ref(db, PATH_MCI + '/notesBox'), updateObj);
+      });
+    }
+  });
+}
+
+/* Save incident meta */
+[incidentName, incidentCommander, incidentAddress, incidentNotes].forEach(el=>{
+  el.addEventListener('change', async ()=> {
+    const payload = { ...incState, name: incidentName.value, commander: incidentCommander.value, address: incidentAddress.value, notes: incidentNotes.value };
+    await set(ref(db, PATH_INC), payload);
+  });
+});
+
+/* Reset board (does not touch MCI) */
+resetBoardBtn.addEventListener('click', async ()=>{
+  if(!confirm('Подтвердите: удалить ВСЁ на основной доске (задачи, категории, отряды, таймеры, карта)?')) return;
+  const newInc = JSON.parse(JSON.stringify(defaultIncident));
+  newInc.name = incidentName.value || defaultIncident.name;
+  await set(ref(db, PATH_INC), newInc);
+  alert('Основная доска очищена. MCI сохранён.');
+});
+
+/* MSK time */
+function updateMskTime(){
+  const now = new Date(); const utc = now.getTime() + (now.getTimezoneOffset()*60000);
+  const msk = new Date(utc + 3*60*60000);
+  const hh = String(msk.getHours()).padStart(2,'0'), mm = String(msk.getMinutes()).padStart(2,'0'), ss = String(msk.getSeconds()).padStart(2,'0');
+  mskTimeEl.textContent = `MSK: ${hh}:${mm}:${ss}`;
+}
+setInterval(updateMskTime,1000); updateMskTime();
+
+function escapeHtml(s){ if(s===null||s===undefined) return ''; return String(s).replace(/[&<>"']/g,(m)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function formatMs(ms){ ms=Number(ms)||0; const s=Math.floor(ms/1000)%60; const m=Math.floor(ms/60000)%60; const h=Math.floor(ms/3600000); return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
+
+/* MAP: improved templates (highway, single-lane, commercial), drawing tools & storage */
+
+/* helpers to create SVG */
+function createSVG(tag, attrs){
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for(const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function clearSvg(){ while(mapSvg.firstChild) mapSvg.removeChild(mapSvg.firstChild); }
+
+/* draw template and render drawings/units */
+function drawTemplate(name){
+  clearSvg();
+  const pad = 40;
+  const wn = 1200 - pad*2, hn = 700 - pad*2;
+  // background + white board
+  mapSvg.appendChild(createSVG('rect',{x:0,y:0,width:1200,height:700,fill:'#0b1220'}));
+  mapSvg.appendChild(createSVG('rect',{x:pad,y:pad,width:wn,height:hn,fill:'#ffffff',stroke:'#e5e7eb'}));
+
+  const asphalt = getComputedStyle(document.documentElement).getPropertyValue('--asphalt') || '#33393f';
+  const yellow = getComputedStyle(document.documentElement).getPropertyValue('--yellow') || '#f5c542';
+  const white = '#ffffff';
+
+  if(name === 'house'){
+    const houseW = wn*0.45, houseH = hn*0.45;
+    const hx = pad + wn*0.25, hy = pad + hn*0.2;
+    mapSvg.appendChild(createSVG('rect',{x:hx,y:hy,width:houseW,height:houseH,fill:'#f3f4f6',stroke:'#c7cbd1'}));
+    const roadY = pad + hn - 120;
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY,width:wn,height:100,fill:asphalt}));
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY,width:wn,height:4,fill:white}));
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY+96,width:wn,height:4,fill:white}));
+    const dashW = 30, gap = 30;
+    for(let x=pad+20;x<pad+wn-20;x+=dashW+gap){
+      mapSvg.appendChild(createSVG('rect',{x:x,y:roadY+48,width:dashW,height:4,fill:yellow,rx:2,ry:2}));
+    }
+  } else if(name === 'commercial'){
+    // commercial building same size as previous design (center-ish)
+    const bW = wn*0.6, bH = hn*0.55;
+    const bx = pad + wn*0.2, by = pad + hn*0.2;
+    // make a wider ring road around building
+    const ringPad = 46; // increased width for road
+    const leftX = bx-ringPad, rightX = bx+bW+ringPad;
+    const topY = by-ringPad, bottomY = by+bH+ringPad;
+    // outer asphalt (wider)
+    mapSvg.appendChild(createSVG('rect',{x:leftX,y:topY,width:rightX-leftX,height:bottomY-topY,fill:asphalt,stroke:'#9ca3af'}));
+    // single center yellow dashes on top/bottom/left/right centered within road area
+    const dashLen = 30, dashGap = 30;
+    // top edge dashes (horizontal)
+    for(let x=leftX+20;x<rightX-20;x+=dashLen+dashGap){
+      mapSvg.appendChild(createSVG('rect',{x:x,y:topY + (ringPad/2)-2,width:dashLen,height:4,fill:yellow,rx:2,ry:2}));
+    }
+    // bottom edge dashes
+    for(let x=leftX+20;x<rightX-20;x+=dashLen+dashGap){
+      mapSvg.appendChild(createSVG('rect',{x:x,y:bottomY - (ringPad/2),width:dashLen,height:4,fill:yellow,rx:2,ry:2}));
+    }
+    // left vertical dashes
+    for(let y=topY+20;y<bottomY-20;y+=dashLen+dashGap){
+      mapSvg.appendChild(createSVG('rect',{x:leftX + (ringPad/2)-2,y:y,width:4,height:dashLen,fill:yellow,rx:2,ry:2}));
+    }
+    // right vertical dashes
+    for(let y=topY+20;y<bottomY-20;y+=dashLen+dashGap){
+      mapSvg.appendChild(createSVG('rect',{x:rightX - (ringPad/2),y:y,width:4,height:dashLen,fill:yellow,rx:2,ry:2}));
+    }
+    // building overlay: re-add building on top so it doesn't blend with road
+    mapSvg.appendChild(createSVG('rect',{x:bx,y:by,width:bW,height:bH,fill:'#e6e7eb',stroke:'#c7cbd1'}));
+  } else if(name === 'crossroad' || name === 'intersection'){
+    const roadW = 120; // road width
+    const centerX = pad + wn/2, centerY = pad + hn/2;
+    // horizontal road
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:centerY-roadW/2,width:wn,height:roadW,fill:asphalt}));
+    // vertical road
+    mapSvg.appendChild(createSVG('rect',{x:centerX-roadW/2,y:pad,width:roadW,height:hn,fill:asphalt}));
+    // centerlines (single central line per direction)
+    // horizontal center line
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:centerY-2,width:wn,height:4,fill:yellow,rx:2,ry:2}));
+    // vertical center line
+    mapSvg.appendChild(createSVG('rect',{x:centerX-2,y:pad,width:4,height:hn,fill:yellow,rx:2,ry:2}));
+  } else if(name === 'highway'){
+    // highway as 4 lanes (2 each direction) with clear centered separation lines
+    const roadHeight = 180;
+    const roadY = pad + (hn/2) - roadHeight/2;
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY,width:wn,height:roadHeight,fill:asphalt}));
+    // draw outer white edges
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY,width:wn,height:4,fill:white}));
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY+roadHeight-4,width:wn,height:4,fill:white}));
+    // lane separators: two sets of dashed lines representing lane markings
+    // left side dashed lines (between lanes going one direction)
+    const laneDashW = 30, laneGap = 20;
+    const leftBandY = roadY + roadHeight*0.25;
+    for(let x=pad+20;x<pad+wn-20;x+=laneDashW+laneGap){
+      mapSvg.appendChild(createSVG('rect',{x:x,y:leftBandY,width:laneDashW,height:4,fill:'#ffffff',rx:2,ry:2}));
+    }
+    // right side dashed lines
+    const rightBandY = roadY + roadHeight*0.75;
+    for(let x=pad+20;x<pad+wn-20;x+=laneDashW+laneGap){
+      mapSvg.appendChild(createSVG('rect',{x:x,y:rightBandY,width:laneDashW,height:4,fill:'#ffffff',rx:2,ry:2}));
+    }
+    // central median: single continuous yellow line down the middle of the road
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY + roadHeight/2 - 2,width:wn,height:4,fill:yellow,rx:2,ry:2}));
+  } else if(name === 'single'){
+    // single lane road horizontally with a single centered yellow stripe
+    const roadH = 100;
+    const roadY = pad + (hn/2) - roadH/2;
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY,width:wn,height:roadH,fill:asphalt}));
+    // white edge lines
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY,width:wn,height:4,fill:white}));
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY+roadH-4,width:wn,height:4,fill:white}));
+    // single center yellow line (solid)
+    mapSvg.appendChild(createSVG('rect',{x:pad,y:roadY + roadH/2 - 2,width:wn,height:4,fill:yellow,rx:2,ry:2}));
+  } else {
+    // blank
+  }
+
+  // render existing drawings and units on top
+  renderDrawings();
+  renderMapUnits();
+}
+
+/* Map units panel & render */
+function renderMapUnitsPanel(){
+  mapUnitsPanel.innerHTML = '';
+  const units = incState.units || {};
+  const keys = Object.keys(units);
+  if(keys.length === 0){ mapUnitsPanel.innerHTML = '<div class="muted">Отряды отсутствуют</div>'; return; }
+  keys.forEach(id=>{
+    const u = units[id];
+    const el = document.createElement('div'); el.className='map-unit-card'; el.draggable = true;
+    el.innerHTML = `<div style="font-weight:700">${escapeHtml(u.name)}</div><div style="font-size:12px;color:#6b7280">${escapeHtml(u.type)}</div>`;
+    el.addEventListener('dragstart', ev=>{
+      ev.dataTransfer.setData('text/plain', JSON.stringify({ type:'unit', id }));
+      ev.dataTransfer.effectAllowed = 'copy';
+    });
+    mapUnitsPanel.appendChild(el);
+  });
+}
+
+/* render units onto svg */
+function renderMapUnits(){
+  const existing = [...mapSvg.querySelectorAll('g[data-uid]')];
+  existing.forEach(n=>n.remove());
+  const units = incState.map?.units || {};
+  for(const uid in units){
+    const u = units[uid];
+    const g = createSVG('g',{ 'data-uid': uid, transform: `translate(${u.x||600},${u.y||350}) rotate(${Number(u.angle||0)})` });
+    const size = unitSizeForType(u.type);
+    const rect = createSVG('rect',{ x: -size.w/2, y: -size.h/2, width: size.w, height: size.h, fill:'#ffffff', stroke:'#000000', 'stroke-width':2, rx:4, ry:4 });
+    const text = createSVG('text',{ x:0, y:4, 'text-anchor':'middle', 'font-size':12, fill:'#000' });
+    text.textContent = u.name || '';
+    g.appendChild(rect); g.appendChild(text);
+    g.addEventListener('mousedown', e=> startDragSvgUnit(e, uid));
+    g.addEventListener('click', ()=> { selectUnitOnMap(uid); });
+    mapSvg.appendChild(g);
+  }
+}
+
+function unitSizeForType(type){
+  const t = (type||'').toLowerCase();
+  if(t.includes('ladder')||t.includes('tower')) return {w:140,h:30};
+  if(t.includes('tanker')) return {w:120,h:34};
+  if(t.includes('engine')) return {w:100,h:34};
+  if(t.includes('ambulance')||t.includes('rescue')) return {w:90,h:30};
+  if(t.includes('command')||t.includes('utility')) return {w:60,h:28};
+  return {w:80,h:30};
+}
+
+/* svg unit drag */
+let svgDrag = null;
+function startDragSvgUnit(e, uid){
+  e.preventDefault();
+  svgDrag = { uid };
+  window.addEventListener('mousemove', svgUnitMouseMove);
+  window.addEventListener('mouseup', svgUnitMouseUp);
+  selectUnitOnMap(uid);
+}
+function svgUnitMouseMove(e){
+  if(!svgDrag) return;
+  const rect = mapSvg.getBoundingClientRect();
+  const svgX = (e.clientX - rect.left) * (1200 / rect.width);
+  const svgY = (e.clientY - rect.top) * (700 / rect.height);
+  const unit = incState.map.units[svgDrag.uid];
+  if(!unit) return;
+  unit.x = svgX; unit.y = svgY;
+  set(ref(db, PATH_INC + `/map/units/${svgDrag.uid}`), unit).catch(()=>{});
+}
+function svgUnitMouseUp(){
+  window.removeEventListener('mousemove', svgUnitMouseMove);
+  window.removeEventListener('mouseup', svgUnitMouseUp);
+  svgDrag = null;
+}
+
+/* drop unit onto svg to place */
+mapSvg.addEventListener('dragover', ev=>{ ev.preventDefault(); ev.dataTransfer.dropEffect='copy'; });
+mapSvg.addEventListener('drop', async ev=>{
+  ev.preventDefault();
+  const dt = ev.dataTransfer.getData('text/plain'); if(!dt) return;
+  let parsed; try{ parsed = JSON.parse(dt); }catch(e){return;}
+  if(parsed.type === 'unit'){
+    const id = parsed.id;
+    const rect = mapSvg.getBoundingClientRect();
+    const svgX = (ev.clientX - rect.left) * (1200 / rect.width);
+    const svgY = (ev.clientY - rect.top) * (700 / rect.height);
+    const u = incState.units[id];
+    if(!u) return;
+    const size = unitSizeForType(u.type);
+    const unitObj = { id, name: u.name, type: u.type, x: svgX, y: svgY, angle: 0, w: size.w, h: size.h };
+    await set(ref(db, PATH_INC + `/map/units/${id}`), unitObj);
+    selectUnitOnMap(id);
+  }
+});
+
+/* select unit */
+let selectedMapUnitId = null;
+function selectUnitOnMap(uid){
+  selectedMapUnitId = uid;
+  console.log('Selected map unit', uid);
+}
+
+/* rotation keys */
+window.addEventListener('keydown', async (e)=>{
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if(!selectedMapUnitId) return;
+  const uid = selectedMapUnitId;
+  const unitRef = ref(db, PATH_INC + `/map/units/${uid}`);
+  try{
+    const snap = await get(unitRef);
+    const u = snap.val();
+    if(!u) return;
+    let angle = Number(u.angle || 0);
+    if(e.key === 'e' || e.key === 'E'){
+      angle = (angle + 10) % 360;
+      await update(unitRef, { angle: angle });
+    } else if(e.key === 'r' || e.key === 'R'){
+      angle = (angle - 10 + 360) % 360;
+      await update(unitRef, { angle: angle });
+    } else if(e.key === 'Delete'){
+      if(confirm('Удалить выделенный юнит с карты?')) await remove(unitRef);
+      selectedMapUnitId = null;
+    }
+  }catch(err){ console.error('rotation error', err); }
+});
+
+/* clear map units */
+clearMapUnits.addEventListener('click', async ()=>{
+  if(!confirm('Удалить все юниты с карты?')) return;
+  await set(ref(db, PATH_INC + '/map/units'), {});
+});
+
+/* Reset map: clear drawings and units */
+resetMap.addEventListener('click', async ()=>{
+  if(!confirm('Reset Map — удалить ВСЁ на карте (юниты + рисунки)?')) return;
+  await set(ref(db, PATH_INC + '/map/units'), {});
+  await set(ref(db, PATH_INC + '/map/drawings'), []);
+  await update(ref(db, PATH_INC + '/map'), { template: 'blank', notes: '' });
+});
+
+/* Clear drawings only */
+clearDrawingsBtn.addEventListener('click', async ()=>{
+  if(!confirm('Удалить все нарисованные элементы?')) return;
+  await set(ref(db, PATH_INC + '/map/drawings'), []);
+});
+
+/* listen map path updates */
+const refMap = ref(db, PATH_INC + '/map');
+onValue(refMap, snap=>{
+  const v = snap.val();
+  if(!v){
+    set(ref(db, PATH_INC + '/map'), defaultIncident.map).catch(()=>{});
+    return;
+  }
+  incState.map = { ...(incState.map||{}), ...v };
+  if(incState.map && incState.map.units) for(const uid in incState.map.units){ const u=incState.map.units[uid]; if(u && typeof u.angle === 'string') u.angle = Number(u.angle||0); }
+  renderMapUnitsPanel();
+  drawTemplate(incState.map.template || mapTemplate.value || 'blank');
+});
+
+/* mapTemplate change saved to DB */
+mapTemplate.addEventListener('change', async ()=> {
+  const tpl = mapTemplate.value;
+  await update(ref(db, PATH_INC + '/map'), { template: tpl });
+});
+
+/* DRAWING TOOL */
+let isDrawing = false;
+let currentStroke = null;
+let panMode = false;
+
+function renderDrawings(){
+  const existingDrawings = mapSvg.querySelector('g[data-drawings]');
+  if(existingDrawings) existingDrawings.remove();
+  const g = createSVG('g',{'data-drawings':'1'});
+  mapSvg.appendChild(g);
+  const drawings = incState.map?.drawings || [];
+  drawings.forEach(st=>{
+    if(st.type === 'path'){
+      const d = st.points.map((p,i)=> (i===0?`M ${p.x} ${p.y}`:`L ${p.x} ${p.y}`)).join(' ');
+      const path = createSVG('path',{ d, stroke: st.color || '#000', 'stroke-width': st.width || 4, fill:'none', 'stroke-linecap':'round', 'stroke-linejoin':'round', 'data-id': st.id });
+      g.appendChild(path);
+    } else if(st.type === 'line'){
+      if(st.points.length >= 2){
+        const p1 = st.points[0], p2 = st.points[st.points.length-1];
+        const line = createSVG('line',{ x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke: st.color || '#000', 'stroke-width': st.width || 4, 'stroke-linecap':'round', 'data-id': st.id});
+        g.appendChild(line);
+      }
+    }
+  });
+}
+
+/* drawing interactions */
+mapSvg.addEventListener('mousedown', (e)=>{
+  if(currentTool === 'pan'){ panMode = true; mapSvg.style.cursor = 'grabbing'; panStart = {x:e.clientX, y:e.clientY}; return; }
+  if(currentTool === 'brush' || currentTool === 'line' || currentTool === 'eraser'){
+    isDrawing = true;
+    const rect = mapSvg.getBoundingClientRect();
+    const svgX = (e.clientX - rect.left) * (1200 / rect.width);
+    const svgY = (e.clientY - rect.top) * (700 / rect.height);
+    const id = genId();
+    if(currentTool === 'eraser'){
+      eraseAt(svgX, svgY);
+      isDrawing = false;
+      return;
+    }
+    currentStroke = { id, type: currentTool === 'line' ? 'line' : 'path', color: brushColor, width: brushSize, points: [{x:svgX, y:svgY}] };
+    renderTemporaryStroke(currentStroke);
+  }
+});
+mapSvg.addEventListener('mousemove', (e)=>{
+  if(panMode) return;
+  if(!isDrawing || !currentStroke) return;
+  const rect = mapSvg.getBoundingClientRect();
+  const svgX = (e.clientX - rect.left) * (1200 / rect.width);
+  const svgY = (e.clientY - rect.top) * (700 / rect.height);
+  if(currentStroke.type === 'path'){
+    currentStroke.points.push({x:svgX, y:svgY});
+  } else if(currentStroke.type === 'line'){
+    currentStroke.points[1] = {x:svgX, y:svgY};
+  }
+  renderTemporaryStroke(currentStroke);
+});
+mapSvg.addEventListener('mouseup', async (e)=>{
+  if(panMode){ panMode=false; mapSvg.style.cursor='default'; return; }
+  if(!isDrawing || !currentStroke) return;
+  const drawingsRef = ref(db, PATH_INC + '/map/drawings');
+  try{
+    const snap = await get(drawingsRef);
+    const arr = snap.exists() ? (snap.val()||[]) : [];
+    arr.push(currentStroke);
+    await set(drawingsRef, arr);
+  }catch(err){ console.error('save drawing', err); }
+  isDrawing = false; currentStroke = null;
+});
+
+/* temporary stroke rendering */
+function renderTemporaryStroke(st){
+  const temp = mapSvg.querySelector('g[data-temp]');
+  if(temp) temp.remove();
+  const g = createSVG('g',{'data-temp':'1'});
+  if(st.type === 'path'){
+    const d = st.points.map((p,i)=> (i===0?`M ${p.x} ${p.y}`:`L ${p.x} ${p.y}`)).join(' ');
+    const path = createSVG('path',{ d, stroke: st.color || '#000', 'stroke-width': st.width || 4, fill:'none', 'stroke-linecap':'round', 'stroke-linejoin':'round' });
+    g.appendChild(path);
+  } else if(st.type === 'line'){
+    if(st.points[1]){
+      const p1 = st.points[0], p2 = st.points[1];
+      const line = createSVG('line',{ x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y, stroke: st.color || '#000', 'stroke-width': st.width || 4, 'stroke-linecap':'round' });
+      g.appendChild(line);
+    }
+  }
+  mapSvg.appendChild(g);
+}
+
+/* eraser */
+async function eraseAt(x,y){
+  const tol = 10;
+  const drawingsRef = ref(db, PATH_INC + '/map/drawings');
+  const snap = await get(drawingsRef);
+  if(!snap.exists()) return;
+  let arr = snap.val() || [];
+  arr = arr.filter(st=>{
+    for(const p of st.points || []){
+      const dx = p.x - x, dy = p.y - y;
+      if(Math.sqrt(dx*dx + dy*dy) <= tol) return false;
+    }
+    return true;
+  });
+  await set(drawingsRef, arr);
+}
+
+/* listen drawings */
+onValue(ref(db, PATH_INC + '/map/drawings'), snap=>{
+  const v = snap.val();
+  incState.map.drawings = Array.isArray(v) ? v : (v?Object.values(v):[]);
+  renderDrawings();
+});
+
+/* tools and palettes */
+function setTool(t){
+  currentTool = t;
+  [toolPan, toolBrush, toolLine, toolEraser].forEach(btn=>btn.classList.remove('active-tool'));
+  if(t === 'pan') toolPan.classList.add('active-tool');
+  if(t === 'brush') toolBrush.classList.add('active-tool');
+  if(t === 'line') toolLine.classList.add('active-tool');
+  if(t === 'eraser') toolEraser.classList.add('active-tool');
+}
+toolPan.addEventListener('click', ()=> setTool('pan'));
+toolBrush.addEventListener('click', ()=> setTool('brush'));
+toolLine.addEventListener('click', ()=> setTool('line'));
+toolEraser.addEventListener('click', ()=> setTool('eraser'));
+setTool('pan');
+
+brushSizeInput.addEventListener('input', ()=> { brushSize = Number(brushSizeInput.value || 4); });
+colorSwatches.forEach(s=>{
+  s.addEventListener('click', ()=> {
+    colorSwatches.forEach(x=>x.classList.remove('active-tool'));
+    s.classList.add('active-tool');
+    brushColor = s.dataset.color;
+  });
+});
+if(colorSwatches[0]){ colorSwatches[0].classList.add('active-tool'); brushColor = colorSwatches[0].dataset.color; }
+
+/* ensure defaults */
+(async function ensureDefaults(){
+  try{
+    const incSnap = await get(ref(db, PATH_INC));
+    if(!incSnap.exists()) await set(ref(db, PATH_INC), defaultIncident);
+    const mciSnap = await get(ref(db, PATH_MCI));
+    if(!mciSnap.exists()) await set(ref(db, PATH_MCI), defaultMCI);
+    else {
+      const v = mciSnap.val();
+      if(!v.counters || !v.notesBox) await set(ref(db, PATH_MCI), defaultMCI);
+    }
+  }catch(e){ console.error('ensureDefaults', e); }
+})();
+
+/* utilities / init */
+window._incState = ()=>incState;
+window._mciState = ()=>mciState;
+
+function init(){
+  renderMapUnitsPanel();
+  renderMCI();
+}
+init();
+
+</script>
+</body>
+</html>
